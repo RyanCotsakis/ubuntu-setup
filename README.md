@@ -24,7 +24,7 @@ The script downloads missing packages and installers using your internet connect
 3. Installs Microsoft's VS Code Snap if VS Code is missing. The `--classic` option gives the editor access to your project files and development tools outside the usual Snap confinement. [VS Code Linux installation guide](https://code.visualstudio.com/docs/setup/linux)
 4. Downloads the official Codex installer to a temporary file and runs it as your user after the download succeeds. The upstream installer normally puts the executable in `~/.local/bin`. The script checks the installed CLI version and removes the temporary installer when it exits. [Official Codex installation instructions](https://github.com/openai/codex#installing-and-running-codex-cli)
 5. Installs NordVPN GUI if missing and adds your account to the `nordvpn` group if needed. If group access is pending, sign out of Ubuntu and back in before opening NordVPN.
-6. Uses Python 3 to add Bitwarden Password Manager to the system-wide Firefox policy at `/etc/firefox/policies/policies.json`, preserving other policy entries. Firefox downloads Bitwarden from Mozilla Add-ons at startup. Restart Firefox and check `about:policies` and `about:addons` to verify it. [Bitwarden deployment guide](https://bitwarden.com/help/browserext-deploy/) · [Firefox extension policy reference](https://mozilla.github.io/policy-templates/#extensionsettings)
+6. Uses the system-wide Firefox policy at `/etc/firefox/policies/policies.json` to open blank new tabs and show a search box on Home with shortcuts, widgets, and stories hidden. DuckDuckGo is the default for both the search box and the address bar. The policy also configures Bitwarden Password Manager, adds ChatGPT and WhatsApp Web directly to the bookmarks toolbar in alphabetical order, and removes the Import Bookmarks button by disabling import from other browsers. Firefox downloads Bitwarden from Mozilla Add-ons at startup. [Firefox NewTabPage policy](https://firefox-admin-docs.mozilla.org/reference/policies/newtabpage/) · [Firefox Home policy](https://firefox-admin-docs.mozilla.org/reference/policies/firefoxhome/) · [Firefox SearchEngines policy](https://firefox-admin-docs.mozilla.org/reference/policies/searchengines--default/) · [Bitwarden deployment guide](https://bitwarden.com/help/browserext-deploy/) · [Firefox Bookmarks policy](https://firefox-admin-docs.mozilla.org/reference/policies/bookmarks/) · [Firefox DisableProfileImport policy](https://firefox-admin-docs.mozilla.org/reference/policies/disableprofileimport/)
 7. On amd64, installs the FUSE 2 compatibility library (`libfuse2t64` on Ubuntu 26.04) and saves the official Tuta Mail AppImage as an executable under `~/.local/opt/tuta`. Rerunning setup reuses the installed AppImage. [Tuta desktop installation guide](https://tuta.com/support/howto) · [AppImage FUSE documentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
 8. Installs missing stable builds of Obsidian and Stremio from Flathub for your user. Stremio publishes its current Linux release on Flathub. [Obsidian on Flathub](https://flathub.org/en/apps/md.obsidian.Obsidian) · [Stremio on Flathub](https://flathub.org/en/apps/com.stremio.Stremio)
 9. Installs Sync WebDAV for your user on amd64 and arm64 using Sync.com's official installer. The installer verifies the download and installs the executable under `~/.sync-webdav/bin`. [Sync WebDAV guide for Linux](https://help.sync.com/hc/en-us/articles/51295382529043-WebDAV-Guide-for-Linux)
@@ -75,6 +75,14 @@ In Obsidian, create a vault or open your existing vault folder. Run `flatpak upd
 
 If the browser link fails to open Stremio, use **Copy Link** on the configuration page and paste it into the search field in Stremio's **Add-ons** tab. Confirm **Install** there. Keep configured links that contain debrid credentials private.
 
+### Firefox
+
+Restart Firefox. Press **Ctrl+T** to check that new tabs are blank. Press **Alt+Home** to check that the homepage shows a search box with shortcuts, widgets, and stories hidden. Search once from the homepage and once from the address bar. Both searches should open DuckDuckGo. You can also check the default engine under **Settings → Search** and the active policies at `about:policies`.
+
+Look for **ChatGPT** followed by **WhatsApp Web** directly on the bookmarks toolbar. The **Import Bookmarks** button should be gone. The old **Quick Links** folder disappears if it contained only the setup links. If the toolbar is hidden, use **View → Toolbars → Bookmarks Toolbar**. Check `about:addons` for Bitwarden, then open the extension to sign in.
+
+Open **WhatsApp Web** from the toolbar. On your phone, open WhatsApp, choose **Linked devices** → **Link a device**, and scan the QR code shown in Firefox. [WhatsApp linked devices](https://faq.whatsapp.com/378279804439436/)
+
 ### Sync.com
 
 Open a new terminal and run `sync-webdav --version`. If the command is missing from PATH, run `export PATH="$HOME/.sync-webdav/bin:$PATH"` in your current terminal.
@@ -83,10 +91,10 @@ Run `sync-webdav login` and complete sign-in in your browser. Save the generated
 
 ## Record your next setup change
 
-With Codex CLI installed and signed in, give the helper a tool name and, optionally, installation details or the vendor's official URL.
+With Codex CLI installed and signed in, run it from the repository root and describe the tool you want to add. Include a vendor URL or installation details if you have them.
 
 ```bash
-bash add-tool.sh 'Ripgrep'
+codex 'Add ripgrep to the Ubuntu setup.'
 ```
 
-The helper opens Codex with a request to update both `setup.sh` and `README.md`, make the installation safe to rerun, and document how to verify it. Review the resulting changes with `git diff` before committing them together. Keep credentials and sign-in tokens out of the repository.
+Codex loads the repository's `AGENTS.md` at startup. Review the resulting changes with `git diff` before committing them. [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)

@@ -129,7 +129,7 @@ if [[ " $active_groups " != *' nordvpn '* ]]; then
     nordvpn_restart_needed=true
 fi
 
-bitwarden_policy() {
+firefox_policy() {
     local mode=$1
     shift
     "$@" python3 - "$mode" <<'PYTHON'
@@ -137,15 +137,20 @@ import fcntl
 import json
 import os
 import sys
+from copy import deepcopy
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 policy_file = Path('/etc/firefox/policies/policies.json')
 extension_id = '{446900e4-71c2-419f-a6a7-df9c091e268b}'
-settings = {
+bitwarden_settings = {
     'installation_mode': 'normal_installed',
     'install_url': 'https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi',
 }
+toolbar_bookmarks = [
+    {'Title': 'ChatGPT', 'URL': 'https://chatgpt.com/', 'Placement': 'toolbar'},
+    {'Title': 'WhatsApp Web', 'URL': 'https://web.whatsapp.com/', 'Placement': 'toolbar'},
+]
 
 
 def read_policy():
@@ -155,19 +160,63 @@ def read_policy():
         return {}
 
 
-def bitwarden_settings(config):
-    return config.setdefault('policies', {}).setdefault(
-        'ExtensionSettings', {}
-    ).setdefault(extension_id, {})
+def update_policy(config):
+    policies = config.setdefault('policies', {})
+    previous_policies = deepcopy(policies)
+    bitwarden = policies.setdefault('ExtensionSettings', {}).setdefault(extension_id, {})
+    bitwarden.update(bitwarden_settings)
 
+    homepage = policies.setdefault('Homepage', {})
+    homepage.update({'URL': 'about:home', 'Locked': True})
+    homepage.pop('Additional', None)
+    policies['NewTabPage'] = False
 
-def needs_update(bitwarden):
-    return any(bitwarden.get(key) != value for key, value in settings.items())
+    firefox_home = policies.setdefault('FirefoxHome', {})
+    firefox_home.update({
+        'Search': True,
+        'TopSites': False,
+        'SponsoredTopSites': False,
+        'Highlights': False,
+        'Stories': False,
+        'SponsoredStories': False,
+        'Weather': False,
+        'Locked': True,
+    })
+    preferences = policies.setdefault('Preferences', {})
+    # The Nova layout can hide the Firefox logo independently of the search box.
+    preferences.update({
+        'browser.newtabpage.activity-stream.nova.enabled': {'Value': True, 'Status': 'locked'},
+        'browser.newtabpage.activity-stream.hideLogo': {'Value': True, 'Status': 'locked'},
+        # The widget preference also works in Firefox 154 and 155.
+        'browser.newtabpage.activity-stream.widgets.enabled': {'Value': False, 'Status': 'locked'},
+    })
+    policies.setdefault('SearchEngines', {})['Default'] = 'DuckDuckGo'
+
+    # Firefox removes this toolbar button when browser profile import is disabled.
+    policies['DisableProfileImport'] = True
+
+    # Remove the entries written by the previous setup, preserving other managed links.
+    managed = policies.get('ManagedBookmarks', [])
+    old_links = [{'name': link['Title'], 'url': link['URL']} for link in toolbar_bookmarks]
+    remaining = [entry for entry in managed if entry not in old_links]
+    if remaining != managed:
+        if not remaining or remaining == [{'toplevel_name': 'Quick Links'}]:
+            del policies['ManagedBookmarks']
+        else:
+            policies['ManagedBookmarks'] = remaining
+
+    bookmarks = policies.setdefault('Bookmarks', [])
+    setup_urls = {link['URL'].rstrip('/') for link in toolbar_bookmarks}
+    other_bookmarks = [entry for entry in bookmarks if entry['URL'].rstrip('/') not in setup_urls]
+    policies['Bookmarks'] = other_bookmarks + sorted(
+        toolbar_bookmarks, key=lambda link: link['Title'].casefold()
+    )
+    return policies != previous_policies
 
 
 if sys.argv[1] == 'check':
     try:
-        sys.exit(3 if needs_update(bitwarden_settings(read_policy())) else 0)
+        sys.exit(3 if update_policy(read_policy()) else 0)
     except PermissionError:
         sys.exit(4)
 
@@ -177,16 +226,14 @@ directory = os.open(policy_file.parent, os.O_RDONLY | os.O_DIRECTORY)
 try:
     fcntl.flock(directory, fcntl.LOCK_EX)
     config = read_policy()
-    bitwarden = bitwarden_settings(config)
-    if needs_update(bitwarden):
-        bitwarden.update(settings)
+    if update_policy(config):
         with NamedTemporaryFile(mode='w', encoding='utf-8', dir=policy_file.parent, delete=False) as output:
             temporary_path = Path(output.name)
         try:
             temporary_path.write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
             temporary_path.chmod(0o644)
             temporary_path.replace(policy_file)
-            print('If Firefox is open, restart it to load Bitwarden.')
+            print('If Firefox is open, restart it to load the updated policy.')
         finally:
             temporary_path.unlink(missing_ok=True)
 finally:
@@ -194,20 +241,20 @@ finally:
 PYTHON
 }
 
-step='checking the Firefox policy for Bitwarden'
-if bitwarden_policy check; then
-    echo 'Bitwarden is already configured for Firefox.'
+step='checking the Firefox policy for Home, search, bookmarks, and Bitwarden'
+if firefox_policy check; then
+    echo 'Home, search, bookmarks, and Bitwarden are already configured for Firefox.'
 else
     case $? in
-        3) step='configuring Bitwarden in the system-wide Firefox policy' ;;
-        4) step='checking the restricted Firefox policy and configuring Bitwarden if needed' ;;
+        3) step='configuring Home, search, bookmarks, and Bitwarden in the system-wide Firefox policy' ;;
+        4) step='checking and updating the restricted Firefox policy if needed' ;;
         *)
             echo "Setup failed while ${step}. Fix the error above and rerun bash setup.sh." >&2
             exit 1
             ;;
     esac
     echo "==> ${step}"
-    bitwarden_policy apply sudo
+    firefox_policy apply sudo
 fi
 
 step='setting up Tuta Mail'
