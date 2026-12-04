@@ -26,6 +26,14 @@ step='checking Ubuntu packages'
 echo "==> ${step}"
 missing=()
 packages=(git curl ca-certificates python3)
+architecture=$(dpkg --print-architecture)
+if [[ $architecture == amd64 ]]; then
+    if (( ${VERSION_ID%%.*} >= 24 )); then
+        packages+=(libfuse2t64)
+    else
+        packages+=(libfuse2)
+    fi
+fi
 if ! command -v snap >/dev/null; then
     packages+=(snapd)
 fi
@@ -91,6 +99,8 @@ else
 
     step='running the official NordVPN installer'
     sh "$installer" -p nordvpn-gui
+    rm -f -- "$installer"
+    installer=
     nordvpn_restart_needed=true
 fi
 
@@ -144,6 +154,26 @@ try:
 finally:
     os.close(directory)
 PYTHON
+
+step='setting up Tuta Mail'
+echo "==> ${step}"
+tuta_dir="$HOME/.local/opt/tuta"
+tuta_app="$tuta_dir/tutanota-desktop-linux.AppImage"
+if [[ $architecture != amd64 ]]; then
+    echo 'Skipping Tuta Mail because this AppImage requires amd64.'
+elif [[ -s $tuta_app && -x $tuta_app ]]; then
+    echo 'Tuta Mail is already installed.'
+else
+    mkdir -p -- "$tuta_dir"
+    installer=$(mktemp "$tuta_dir/.tuta-download.XXXXXX")
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --output "$installer" https://app.tuta.com/desktop/tutanota-desktop-linux.AppImage
+    test -s "$installer"
+    chmod u+x -- "$installer"
+    mv -fT -- "$installer" "$tuta_app"
+    installer=
+    printf 'Launch Tuta Mail with %q and accept desktop integration when prompted.\n' "$tuta_app"
+fi
 
 step='adding the Python alias to ~/.bashrc'
 echo "==> ${step}"

@@ -1,6 +1,6 @@
 # Ubuntu workstation setup
 
-This repository records how to rebuild your development setup on a fresh Ubuntu Desktop installation. The starting point is Ubuntu 26.04 LTS and the steps in [setup.txt](setup.txt).
+This repository records how to rebuild your development setup on a fresh Ubuntu Desktop installation. The starting point is Ubuntu 26.04 LTS.
 
 ## Start on a fresh machine
 
@@ -24,6 +24,7 @@ The script downloads packages and installers using your internet connection. Ubu
 3. Installs Microsoft's VS Code Snap if VS Code is missing. The `--classic` option gives the editor access to your project files and development tools outside the usual Snap confinement. [VS Code Linux installation guide](https://code.visualstudio.com/docs/setup/linux)
 4. Downloads the official Codex installer to a temporary file and runs it as your user after the download succeeds. The upstream installer normally puts the executable in `~/.local/bin`. The script checks the installed CLI version and removes the temporary installer when it exits. [Official Codex installation instructions](https://github.com/openai/codex#installing-and-running-codex-cli)
 5. Uses Python 3 to add Bitwarden Password Manager to the system-wide Firefox policy at `/etc/firefox/policies/policies.json`, preserving other policy entries. Firefox downloads Bitwarden from Mozilla Add-ons at startup. Restart Firefox and check `about:policies` and `about:addons` to verify it. [Bitwarden deployment guide](https://bitwarden.com/help/browserext-deploy/) · [Firefox extension policy reference](https://mozilla.github.io/policy-templates/#extensionsettings)
+6. On amd64, installs the FUSE 2 compatibility library (`libfuse2t64` on Ubuntu 26.04) and saves the official Tuta Mail AppImage as an executable under `~/.local/opt/tuta`. Rerunning setup reuses the installed AppImage. [Tuta desktop installation guide](https://tuta.com/support/howto) · [AppImage FUSE documentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
 
 A fresh setup installs the versions currently offered by Ubuntu and the vendors. If a step fails, fix the reported problem and run `bash setup.sh` again. Completed installations are detected on the next run.
 
@@ -44,6 +45,18 @@ Run `codex` directly in Ubuntu Terminal or the VS Code integrated terminal and f
 
 To use Codex inside VS Code, open the Extensions view, find OpenAI's Codex extension, install it, and sign in when prompted. [Official VS Code Marketplace listing](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)
 
+To open Tuta Mail for the first time, run the AppImage and accept desktop integration if you want Tuta to appear in your app launcher.
+
+```bash
+"$HOME/.local/opt/tuta/tutanota-desktop-linux.AppImage"
+```
+
 ## Record your next setup change
 
-When you add a tool, find the vendor's official installation instructions and record the source. Add a step to `setup.sh` that checks whether the tool is present before installing it. In this README, explain what the tool does, what the installation changes, and how to verify it. Run `bash -n setup.sh` and test both a fresh install and a rerun, then commit the script and README changes together. Keep credentials and sign-in tokens out of the repository.
+With Codex CLI installed and signed in, give the helper a tool name and, optionally, installation details or the vendor's official URL.
+
+```bash
+bash add-tool.sh 'Ripgrep'
+```
+
+The helper opens Codex with a request to update both `setup.sh` and `README.md`, make the installation safe to rerun, and document how to verify it. Review the resulting changes with `git diff` before committing them together. Keep credentials and sign-in tokens out of the repository.
