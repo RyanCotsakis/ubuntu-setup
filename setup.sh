@@ -26,7 +26,7 @@ fi
 
 step='checking Ubuntu packages'
 missing=()
-packages=(git curl ca-certificates python3)
+packages=(git curl ca-certificates python3 flatpak)
 architecture=$(dpkg --print-architecture)
 if [[ $architecture == amd64 ]]; then
     if (( ${VERSION_ID%%.*} >= 24 )); then
@@ -229,6 +229,50 @@ else
     mv -fT -- "$installer" "$tuta_app"
     installer=
     printf 'Launch Tuta Mail with %q. Accept desktop integration if you want it in your app launcher.\n' "$tuta_app"
+fi
+
+step='checking Obsidian and Stremio Flatpaks'
+missing_apps=()
+for app in md.obsidian.Obsidian com.stremio.Stremio; do
+    if flatpak info "$app//stable" >/dev/null 2>&1; then
+        echo "$app is already installed."
+    else
+        missing_apps+=("$app//stable")
+    fi
+done
+if (( ${#missing_apps[@]} )); then
+    step='configuring Flathub for the current user'
+    echo "==> ${step}"
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+    step="installing Flathub apps (${missing_apps[*]})"
+    echo "==> ${step}"
+    flatpak install --user --noninteractive -y flathub "${missing_apps[@]}"
+fi
+
+step='setting up Sync WebDAV'
+sync_webdav_bin=$(command -v sync-webdav) || sync_webdav_bin="$HOME/.sync-webdav/bin/sync-webdav"
+if [[ $architecture != amd64 && $architecture != arm64 ]]; then
+    echo 'Skipping Sync WebDAV because the official installer supports amd64 and arm64.'
+else
+    if [[ -x $sync_webdav_bin ]]; then
+        echo 'Sync WebDAV is already installed.'
+    else
+        step='downloading the official Sync WebDAV installer'
+        echo "==> ${step}"
+        installer=$(mktemp)
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --output "$installer" https://www10.sync.com/download/webdav/install.sh
+
+        step='running the official Sync WebDAV installer'
+        echo "==> ${step}"
+        sh "$installer"
+        rm -f -- "$installer"
+        installer=
+    fi
+
+    step='verifying Sync WebDAV'
+    "$sync_webdav_bin" --version
 fi
 
 step='checking the Python alias in ~/.bashrc'
