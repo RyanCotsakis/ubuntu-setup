@@ -18,12 +18,13 @@ installer=
 trap 'printf "Setup failed while %s. Fix the error above and rerun bash setup.sh.\n" "$step" >&2' ERR
 trap 'if [[ -n $installer ]]; then rm -f -- "$installer"; fi' EXIT
 
-step='creating ~/Code'
-echo "==> ${step}"
-mkdir -p -- "$HOME/Code"
+if [[ ! -d $HOME/Code ]]; then
+    step='creating ~/Code'
+    echo "==> ${step}"
+    mkdir -p -- "$HOME/Code"
+fi
 
 step='checking Ubuntu packages'
-echo "==> ${step}"
 missing=()
 packages=(git curl ca-certificates python3)
 architecture=$(dpkg --print-architecture)
@@ -44,16 +45,17 @@ for package in "${packages[@]}"; do
     fi
 done
 if (( ${#missing[@]} )); then
-    step="installing Ubuntu packages (${missing[*]})"
+    step="refreshing the APT package index to install ${missing[*]}"
     echo "==> ${step}"
     sudo apt-get update
+    step="installing Ubuntu packages (${missing[*]})"
+    echo "==> ${step}"
     sudo apt-get install -y "${missing[@]}"
 else
     echo 'Ubuntu packages are already installed.'
 fi
 
 step='setting up Visual Studio Code'
-echo "==> ${step}"
 if command -v code >/dev/null || snap list code >/dev/null 2>&1; then
     echo 'VS Code is already installed.'
 else
@@ -61,21 +63,24 @@ else
         echo 'The Snap service is unavailable. Check systemctl status snapd.socket and rerun setup once Snap is ready.' >&2
         exit 1
     fi
+    step='installing the VS Code Snap'
+    echo "==> ${step}"
     sudo snap install --classic code
 fi
 
 step='setting up Codex CLI'
-echo "==> ${step}"
 codex_bin=$(command -v codex) || codex_bin="${CODEX_INSTALL_DIR:-$HOME/.local/bin}/codex"
 if [[ -x $codex_bin ]]; then
     echo 'Codex is already installed.'
 else
     step='downloading the official Codex installer'
+    echo "==> ${step}"
     installer=$(mktemp)
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
         --output "$installer" https://chatgpt.com/codex/install.sh
 
     step='running the official Codex installer'
+    echo "==> ${step}"
     CODEX_NON_INTERACTIVE=1 sh "$installer"
     rm -f -- "$installer"
     installer=
@@ -86,62 +91,94 @@ step='verifying Codex CLI'
 "$codex_bin" --version
 
 step='setting up NordVPN GUI'
-echo "==> ${step}"
 nordvpn_restart_needed=false
 status=$(dpkg-query -W -f='${Status}' nordvpn-gui 2>/dev/null) || status=
 if [[ $status == 'install ok installed' ]]; then
     echo 'NordVPN GUI is already installed.'
 else
     step='downloading the official NordVPN installer'
+    echo "==> ${step}"
     installer=$(mktemp)
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
         --output "$installer" https://downloads.nordcdn.com/apps/linux/install.sh
 
-    step='running the official NordVPN installer'
+    step='installing NordVPN GUI with the official installer'
+    echo "==> ${step}"
     sh "$installer" -p nordvpn-gui
     rm -f -- "$installer"
     installer=
     nordvpn_restart_needed=true
 fi
 
-step='configuring NordVPN group access'
-echo "==> ${step}"
-sudo groupadd -f nordvpn
+step='checking NordVPN group access'
 setup_user=$(id -un)
-if [[ " $(id -nG "$setup_user") " != *' nordvpn '* ]]; then
+setup_groups=$(id -nG "$setup_user")
+if [[ " $setup_groups " != *' nordvpn '* ]]; then
+    if ! getent group nordvpn >/dev/null; then
+        step='creating the nordvpn group'
+        echo "==> ${step}"
+        sudo groupadd -f nordvpn
+    fi
+    step="adding $setup_user to the nordvpn group"
+    echo "==> ${step}"
     sudo usermod -aG nordvpn "$setup_user"
     nordvpn_restart_needed=true
 fi
+active_groups=$(id -nG)
+if [[ " $active_groups " != *' nordvpn '* ]]; then
+    nordvpn_restart_needed=true
+fi
 
-step='configuring Bitwarden for Firefox'
-echo "==> ${step}"
-sudo python3 - <<'PYTHON'
+bitwarden_policy() {
+    local mode=$1
+    shift
+    "$@" python3 - "$mode" <<'PYTHON'
 import fcntl
 import json
 import os
+import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 policy_file = Path('/etc/firefox/policies/policies.json')
 extension_id = '{446900e4-71c2-419f-a6a7-df9c091e268b}'
+settings = {
+    'installation_mode': 'normal_installed',
+    'install_url': 'https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi',
+}
+
+
+def read_policy():
+    try:
+        return json.loads(policy_file.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+
+
+def bitwarden_settings(config):
+    return config.setdefault('policies', {}).setdefault(
+        'ExtensionSettings', {}
+    ).setdefault(extension_id, {})
+
+
+def needs_update(bitwarden):
+    return any(bitwarden.get(key) != value for key, value in settings.items())
+
+
+if sys.argv[1] == 'check':
+    try:
+        sys.exit(3 if needs_update(bitwarden_settings(read_policy())) else 0)
+    except PermissionError:
+        sys.exit(4)
+
 policy_file.parent.mkdir(parents=True, exist_ok=True)
 
 directory = os.open(policy_file.parent, os.O_RDONLY | os.O_DIRECTORY)
 try:
     fcntl.flock(directory, fcntl.LOCK_EX)
-    try:
-        config = json.loads(policy_file.read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        config = {}
-
-    bitwarden = config.setdefault('policies', {}).setdefault(
-        'ExtensionSettings', {}
-    ).setdefault(extension_id, {})
-    settings = {
-        'installation_mode': 'normal_installed',
-        'install_url': 'https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi',
-    }
-    if any(bitwarden.get(key) != value for key, value in settings.items()):
+    config = read_policy()
+    bitwarden = bitwarden_settings(config)
+    if needs_update(bitwarden):
         bitwarden.update(settings)
         with NamedTemporaryFile(mode='w', encoding='utf-8', dir=policy_file.parent, delete=False) as output:
             temporary_path = Path(output.name)
@@ -149,14 +186,31 @@ try:
             temporary_path.write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
             temporary_path.chmod(0o644)
             temporary_path.replace(policy_file)
+            print('If Firefox is open, restart it to load Bitwarden.')
         finally:
             temporary_path.unlink(missing_ok=True)
 finally:
     os.close(directory)
 PYTHON
+}
+
+step='checking the Firefox policy for Bitwarden'
+if bitwarden_policy check; then
+    echo 'Bitwarden is already configured for Firefox.'
+else
+    case $? in
+        3) step='configuring Bitwarden in the system-wide Firefox policy' ;;
+        4) step='checking the restricted Firefox policy and configuring Bitwarden if needed' ;;
+        *)
+            echo "Setup failed while ${step}. Fix the error above and rerun bash setup.sh." >&2
+            exit 1
+            ;;
+    esac
+    echo "==> ${step}"
+    bitwarden_policy apply sudo
+fi
 
 step='setting up Tuta Mail'
-echo "==> ${step}"
 tuta_dir="$HOME/.local/opt/tuta"
 tuta_app="$tuta_dir/tutanota-desktop-linux.AppImage"
 if [[ $architecture != amd64 ]]; then
@@ -164,6 +218,8 @@ if [[ $architecture != amd64 ]]; then
 elif [[ -s $tuta_app && -x $tuta_app ]]; then
     echo 'Tuta Mail is already installed.'
 else
+    step='installing the Tuta Mail AppImage'
+    echo "==> ${step}"
     mkdir -p -- "$tuta_dir"
     installer=$(mktemp "$tuta_dir/.tuta-download.XXXXXX")
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -172,23 +228,27 @@ else
     chmod u+x -- "$installer"
     mv -fT -- "$installer" "$tuta_app"
     installer=
-    printf 'Launch Tuta Mail with %q and accept desktop integration when prompted.\n' "$tuta_app"
+    printf 'Launch Tuta Mail with %q. Accept desktop integration if you want it in your app launcher.\n' "$tuta_app"
 fi
 
-step='adding the Python alias to ~/.bashrc'
-echo "==> ${step}"
+step='checking the Python alias in ~/.bashrc'
 bashrc="$HOME/.bashrc"
 python_alias="alias python='python3'"
-touch -- "$bashrc"
-if grep -Fx -- "$python_alias" "$bashrc" >/dev/null; then
+if [[ -e $bashrc ]] && grep -Fx -- "$python_alias" "$bashrc" >/dev/null; then
     echo 'The Python alias is already configured.'
 elif [[ $? -eq 1 ]]; then
+    step='adding the Python alias to ~/.bashrc'
+    echo "==> ${step}"
     printf '\n%s\n' "$python_alias" >> "$bashrc"
+    echo 'Open a new terminal to use the Python alias.'
 else
     exit 1
 fi
 
-echo 'Setup complete. Open a new terminal to pick up the Python alias and PATH changes, then run codex to sign in.'
+echo 'Setup complete.'
+if ! command -v codex >/dev/null; then
+    printf 'Codex is outside your current PATH. Run %q to open it.\n' "$codex_bin"
+fi
 if [[ $nordvpn_restart_needed == true ]]; then
-    echo 'Please restart Ubuntu before opening NordVPN.'
+    echo 'Sign out of Ubuntu and back in before opening NordVPN to activate group access.'
 fi
