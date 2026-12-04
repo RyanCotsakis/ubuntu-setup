@@ -273,6 +273,17 @@ else
 
     step='verifying Sync WebDAV'
     "$sync_webdav_bin" --version
+
+    step='creating the ~/Sync symlink'
+    sync_link="$HOME/Sync"
+    sync_mount="/run/user/$UID/gvfs/dav:host=127.0.0.1,port=4918,ssl=false"
+    if [[ -L $sync_link && $(readlink -- "$sync_link") == "$sync_mount" ]]; then
+        echo 'The ~/Sync symlink is already configured.'
+    elif [[ -e $sync_link || -L $sync_link ]]; then
+        echo 'Skipping the Sync symlink because ~/Sync already exists and points elsewhere or is a regular file or directory.' >&2
+    else
+        ln -sT -- "$sync_mount" "$sync_link"
+    fi
 fi
 
 step='checking the Python alias in ~/.bashrc'
