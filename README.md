@@ -4,13 +4,13 @@ This repository records how to rebuild your development setup on a fresh Ubuntu 
 
 ## Start on a fresh machine
 
-Open Ubuntu Terminal as your normal user. Install Git first so you can clone the repository. Replace `<repository-url>` with the actual clone URL, including any access setup needed for a private repository.
+Open Ubuntu Terminal as your normal user. Install Git first so you can clone the repository. Replace `https://github.com/RyanCotsakis/ubuntu-setup` with the actual clone URL, including any access setup needed for a private repository.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git
 mkdir -p "$HOME/Code"
-git clone '<repository-url>' "$HOME/Code/ubuntu-setup"
+git clone 'https://github.com/RyanCotsakis/ubuntu-setup' "$HOME/Code/ubuntu-setup"
 cd "$HOME/Code/ubuntu-setup"
 bash setup.sh
 ```
