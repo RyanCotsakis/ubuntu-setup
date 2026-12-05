@@ -149,6 +149,7 @@ bitwarden_settings = {
 }
 toolbar_bookmarks = [
     {'Title': 'ChatGPT', 'URL': 'https://chatgpt.com/', 'Placement': 'toolbar'},
+    {'Title': 'GitHub', 'URL': 'https://github.com/', 'Placement': 'toolbar'},
     {'Title': 'WhatsApp Web', 'URL': 'https://web.whatsapp.com/', 'Placement': 'toolbar'},
 ]
 
@@ -197,7 +198,11 @@ def update_policy(config):
 
     # Remove the entries written by the previous setup, preserving other managed links.
     managed = policies.get('ManagedBookmarks', [])
-    old_links = [{'name': link['Title'], 'url': link['URL']} for link in toolbar_bookmarks]
+    old_links = [
+        {'name': link['Title'], 'url': link['URL']}
+        for link in toolbar_bookmarks
+        if link['Title'] in ('ChatGPT', 'WhatsApp Web')
+    ]
     remaining = [entry for entry in managed if entry not in old_links]
     if remaining != managed:
         if not remaining or remaining == [{'toplevel_name': 'Quick Links'}]:
