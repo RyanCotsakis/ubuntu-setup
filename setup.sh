@@ -167,7 +167,7 @@ def update_policy(config):
     bitwarden.update(bitwarden_settings)
 
     homepage = policies.setdefault('Homepage', {})
-    homepage.update({'URL': 'about:home', 'Locked': True})
+    homepage.update({'URL': 'about:blank', 'Locked': True})
     homepage.pop('Additional', None)
     policies['NewTabPage'] = False
 
