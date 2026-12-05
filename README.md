@@ -28,7 +28,8 @@ The script downloads missing packages and installers using your internet connect
 7. On amd64, installs the FUSE 2 compatibility library (`libfuse2t64` on Ubuntu 26.04) and saves the official Tuta Mail AppImage as an executable under `~/.local/opt/tuta`. Rerunning setup reuses the installed AppImage. [Tuta desktop installation guide](https://tuta.com/support/howto) · [AppImage FUSE documentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
 8. Installs missing stable builds of Obsidian and Stremio from Flathub for your user. Stremio publishes its current Linux release on Flathub. [Obsidian on Flathub](https://flathub.org/en/apps/md.obsidian.Obsidian) · [Stremio on Flathub](https://flathub.org/en/apps/com.stremio.Stremio)
 9. Installs Sync WebDAV for your user on amd64 and arm64 using Sync.com's official installer. The installer verifies the download and installs the executable under `~/.sync-webdav/bin`. [Sync WebDAV guide for Linux](https://help.sync.com/hc/en-us/articles/51295382529043-WebDAV-Guide-for-Linux)
-10. Adds the `python` alias for `python3` to `~/.bashrc` if needed.
+10. Installs the official Docker Desktop package on amd64 Ubuntu 24.04 and 26.04 LTS, using Docker's APT repository for dependencies. Docker Desktop includes the Docker CLI and `docker compose`. Setup also installs Ubuntu's `pass` package and its GPG dependencies for sign-in, even if Docker Desktop is already installed. The script checks KVM access and adds your account to the `kvm` group if needed. [Docker Desktop installation for Ubuntu](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) · [Ubuntu `pass` package](https://packages.ubuntu.com/resolute/pass)
+11. Adds the `python` alias for `python3` to `~/.bashrc` if needed.
 
 A fresh setup installs the versions currently offered by Ubuntu and the vendors. If a step fails, fix the reported problem and run `bash setup.sh` again. Completed installations are detected on the next run.
 
@@ -54,6 +55,27 @@ To open Tuta Mail for the first time, run the AppImage and accept desktop integr
 ```bash
 "$HOME/.local/opt/tuta/tutanota-desktop-linux.AppImage"
 ```
+
+### Docker Desktop and Compose
+
+Docker Desktop runs its engine in a VM and needs read and write access to `/dev/kvm`. If setup adds you to the `kvm` group, sign out of Ubuntu and back in. If `/dev/kvm` is missing, enable CPU virtualization in your firmware and follow Docker's KVM instructions. [Docker Desktop KVM requirements](https://docs.docker.com/desktop/setup/install/linux/#kvm-virtualization-support)
+
+Open **Docker Desktop** from the Ubuntu app launcher and accept the Docker Subscription Service Agreement. Once Desktop reports that the engine is running, run these commands as your normal user.
+
+```bash
+docker --version
+docker compose version
+docker --context desktop-linux version
+```
+
+The last command should show both client and server details. From a project directory containing `compose.yaml`, run `docker compose up -d`. Docker Desktop selects the `desktop-linux` context when it starts. To target it explicitly, run `docker --context desktop-linux compose up -d`. [Docker Desktop launch and verification](https://docs.docker.com/desktop/setup/install/linux/ubuntu/#launch-docker-desktop)
+
+Docker Desktop uses `pass` to store Docker credentials encrypted with GPG. Complete these steps as your normal user before signing in. [Docker Desktop sign-in on Linux](https://docs.docker.com/desktop/setup/install/linux/#signing-in-with-docker-desktop-for-linux)
+
+1. Run `pass --version` and `gpg --version` to verify that setup installed both commands.
+2. If your password store is already initialized, skip to step 4. Otherwise, run `gpg --list-secret-keys --keyid-format long` to find an existing key you can use for encryption. If you need a key, run `gpg --generate-key` and follow the prompts.
+3. Run `pass init GPG_KEY_FINGERPRINT`, replacing `GPG_KEY_FINGERPRINT` with the fingerprint shown for your key. `pass` should confirm that it initialized the store.
+4. Select **Sign in** in Docker Desktop, complete the browser prompts, and check that Docker Desktop shows your Docker ID. GPG may prompt for your key's passphrase when Docker accesses stored credentials.
 
 ### Obsidian and Stremio
 

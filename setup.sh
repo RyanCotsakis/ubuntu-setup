@@ -28,6 +28,11 @@ step='checking Ubuntu packages'
 missing=()
 packages=(git curl ca-certificates python3 flatpak)
 architecture=$(dpkg --print-architecture)
+docker_desktop_supported=false
+if [[ $architecture == amd64 && ( $VERSION_ID == 24.04 || $VERSION_ID == 26.04 ) ]]; then
+    docker_desktop_supported=true
+    packages+=(pass)
+fi
 if [[ $architecture == amd64 ]]; then
     if (( ${VERSION_ID%%.*} >= 24 )); then
         packages+=(libfuse2t64)
@@ -335,6 +340,86 @@ else
         echo 'Skipping the Sync symlink because ~/Sync already exists and points elsewhere or is a regular file or directory.' >&2
     else
         ln -sT -- "$sync_mount" "$sync_link"
+    fi
+fi
+
+step='setting up Docker Desktop'
+if [[ $docker_desktop_supported == false ]]; then
+    echo 'Skipping Docker Desktop because the Ubuntu package supports amd64 on Ubuntu 24.04 and 26.04 LTS.'
+else
+    status=$(dpkg-query -W -f='${Status}' docker-desktop 2>/dev/null) || status=
+    if [[ $status == 'install ok installed' ]]; then
+        echo 'Docker Desktop is already installed.'
+    else
+        if [[ ! -s /etc/apt/sources.list.d/docker.sources && ! -s /etc/apt/sources.list.d/docker.list ]]; then
+            step='configuring the official Docker APT repository'
+            echo "==> ${step}"
+            if [[ ! -s /etc/apt/keyrings/docker.asc ]]; then
+                installer=$(mktemp)
+                curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+                    --output "$installer" https://download.docker.com/linux/ubuntu/gpg
+                test -s "$installer"
+                sudo install -d -m 0755 /etc/apt/keyrings
+                sudo install -m 0644 -- "$installer" /etc/apt/keyrings/docker.asc
+                rm -f -- "$installer"
+                installer=
+            fi
+            sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: ${UBUNTU_CODENAME:-$VERSION_CODENAME}
+Components: stable
+Architectures: $architecture
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+        fi
+
+        step='refreshing the APT package index for Docker Desktop'
+        echo "==> ${step}"
+        sudo apt-get update
+
+        step='downloading the official Docker Desktop package'
+        echo "==> ${step}"
+        installer=$(mktemp --suffix=.deb)
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --output "$installer" https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
+        test -s "$installer"
+        chmod a+r -- "$installer"
+
+        case ":${XDG_CURRENT_DESKTOP:-GNOME}:" in
+            *:GNOME:*|*:gnome:*)
+                if [[ $VERSION_ID == 26.04 ]]; then
+                    docker_desktop_prerequisite=gnome-shell-ubuntu-extensions
+                else
+                    docker_desktop_prerequisite=gnome-shell-extension-appindicator
+                fi
+                ;;
+            *) docker_desktop_prerequisite=gnome-terminal ;;
+        esac
+        step='installing Docker Desktop with its bundled Docker Compose'
+        echo "==> ${step}"
+        sudo apt-get install -y --no-remove "$docker_desktop_prerequisite" "$installer"
+        rm -f -- "$installer"
+        installer=
+    fi
+
+    step='checking Docker Desktop KVM access'
+    if [[ ! -c /dev/kvm ]]; then
+        echo 'Docker Desktop requires /dev/kvm. Enable KVM virtualization before launching it. See README.md.' >&2
+    elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+        if [[ " $setup_groups " != *' kvm '* ]] && getent group kvm >/dev/null; then
+            echo "==> Adding $setup_user to the kvm group"
+            sudo usermod -aG kvm "$setup_user"
+        fi
+        echo 'Docker Desktop needs read and write access to /dev/kvm. If your group membership changed, sign out of Ubuntu and back in before launching it.' >&2
+    fi
+
+    step='verifying the Docker CLI and Docker Compose'
+    docker --version
+    docker compose version
+
+    if [[ ! -s "${PASSWORD_STORE_DIR:-$HOME/.password-store}/.gpg-id" ]]; then
+        echo 'Before signing in to Docker Desktop, initialize pass with your GPG key. See README.md.'
     fi
 fi
 
