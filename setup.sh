@@ -331,6 +331,18 @@ else
     step='verifying Sync WebDAV'
     "$sync_webdav_bin" --version
 
+    step='creating ~/start-sync.sh'
+    sync_launcher="$HOME/start-sync.sh"
+    if [[ -e $sync_launcher || -L $sync_launcher ]]; then
+        echo 'Keeping the existing ~/start-sync.sh.'
+    else
+        installer=$(mktemp "$HOME/.start-sync.XXXXXX")
+        install -m 0755 -- "$(dirname -- "${BASH_SOURCE[0]}")/start-sync.sh" "$installer"
+        ln -T -- "$installer" "$sync_launcher"
+        rm -f -- "$installer"
+        installer=
+    fi
+
     step='creating the ~/Sync symlink'
     sync_link="$HOME/Sync"
     sync_mount="/run/user/$UID/gvfs/dav:host=127.0.0.1,port=4918,ssl=false"
