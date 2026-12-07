@@ -111,9 +111,9 @@ Open a new terminal and run `sync-webdav --version`. If the command is missing f
 
 Run `sync-webdav login` once and complete sign-in in your browser. Save the generated WebDAV password. [Sync WebDAV guide for Linux](https://help.sync.com/hc/en-us/articles/51295382529043-WebDAV-Guide-for-Linux)
 
-Run `~/start-sync.sh` to start the server in the background on this machine. In Ubuntu Files, press **Ctrl+L**, enter `dav://127.0.0.1:4918/`, and sign in as `sync` with the generated WebDAV password. Once Files mounts the share, open `~/Sync` and check that it lists your Sync files.
+From a terminal in your Ubuntu desktop session, run `~/start-sync.sh` to start the server in the background and mount the share through GVFS. If prompted, enter `sync` as the username and use the generated WebDAV password. Open `~/Sync` and check that it lists your Sync files. You can also connect in Ubuntu Files by pressing **Ctrl+L** and entering `dav://127.0.0.1:4918/`.
 
-Run `~/start-sync.sh --stop` to stop the server. After a reboot, run `~/start-sync.sh` again and reopen the WebDAV address in Files if the share needs to be mounted.
+Run `~/start-sync.sh --status` to check whether the server is responding and see the local mount path. The status command exits with `1` if the server does not respond. Run `~/start-sync.sh --stop` to stop the server. After a reboot, run `~/start-sync.sh` again to start and mount it.
 
 ## Record your next setup change
 

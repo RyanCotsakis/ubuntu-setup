@@ -28,6 +28,9 @@ step='checking Ubuntu packages'
 missing=()
 packages=(git curl ca-certificates python3 flatpak)
 architecture=$(dpkg --print-architecture)
+if [[ $architecture == amd64 || $architecture == arm64 ]]; then
+    packages+=(libglib2.0-bin gvfs-backends gvfs-fuse)
+fi
 docker_desktop_supported=false
 if [[ $architecture == amd64 && ( $VERSION_ID == 24.04 || $VERSION_ID == 26.04 ) ]]; then
     docker_desktop_supported=true
@@ -345,7 +348,7 @@ else
 
     step='creating the ~/Sync symlink'
     sync_link="$HOME/Sync"
-    sync_mount="/run/user/$UID/gvfs/dav:host=127.0.0.1,port=4918,ssl=false"
+    sync_mount="${XDG_RUNTIME_DIR:-/run/user/$UID}/gvfs/dav:host=127.0.0.1,port=4918,ssl=false"
     if [[ -L $sync_link && $(readlink -- "$sync_link") == "$sync_mount" ]]; then
         echo 'The ~/Sync symlink is already configured.'
     elif [[ -e $sync_link || -L $sync_link ]]; then
