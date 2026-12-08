@@ -28,6 +28,13 @@ step='checking Ubuntu packages'
 missing=()
 packages=(git curl ca-certificates python3 flatpak)
 architecture=$(dpkg --print-architecture)
+if command -v calibre >/dev/null; then
+    echo 'Calibre is already installed.'
+elif [[ $architecture == amd64 || $architecture == arm64 || $architecture == armhf ]]; then
+    packages+=(calibre)
+else
+    echo 'Skipping Calibre because the Ubuntu package requires amd64, arm64, or armhf.'
+fi
 if [[ $architecture == amd64 || $architecture == arm64 ]]; then
     packages+=(libglib2.0-bin gvfs-backends gvfs-fuse)
 fi
