@@ -30,6 +30,7 @@ The script downloads missing packages and installers using your internet connect
 9. Installs Sync WebDAV for your user on amd64 and arm64 using Sync.com's official installer. The installer verifies the download and installs the executable under `~/.sync-webdav/bin`. Setup creates `~/start-sync.sh` and the `~/Sync` symlink if those paths are free. [Sync WebDAV guide for Linux](https://help.sync.com/hc/en-us/articles/51295382529043-WebDAV-Guide-for-Linux)
 10. Installs the official Docker Desktop package on amd64 Ubuntu 24.04 and 26.04 LTS, using Docker's APT repository for dependencies. Docker Desktop includes the Docker CLI and `docker compose`. Setup also installs Ubuntu's `pass` package and its GPG dependencies for sign-in, even if Docker Desktop is already installed. The script checks KVM access and adds your account to the `kvm` group if needed. [Docker Desktop installation for Ubuntu](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) · [Ubuntu `pass` package](https://packages.ubuntu.com/resolute/pass)
 11. Adds the `python` alias for `python3` to `~/.bashrc` if needed.
+12. Enables natural scrolling for the mouse in GNOME for your user. [GNOME mouse settings schema](https://github.com/GNOME/gsettings-desktop-schemas/blob/main/schemas/org.gnome.desktop.peripherals.gschema.xml.in)
 
 A fresh setup installs the versions currently offered by Ubuntu and the vendors. If a step fails, fix the reported problem and run `bash setup.sh` again. Completed installations are detected on the next run.
 
@@ -54,6 +55,14 @@ To open Tuta Mail for the first time, run the AppImage and accept desktop integr
 
 ```bash
 "$HOME/.local/opt/tuta/tutanota-desktop-linux.AppImage"
+```
+
+### Mouse scrolling
+
+From Ubuntu Terminal in your desktop session, check that the mouse setting returns `true`.
+
+```bash
+gsettings get org.gnome.desktop.peripherals.mouse natural-scroll
 ```
 
 ### Docker Desktop and Compose

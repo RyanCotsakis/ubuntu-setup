@@ -452,6 +452,23 @@ else
     exit 1
 fi
 
+step='configuring natural scrolling for the mouse'
+mouse_schema=org.gnome.desktop.peripherals.mouse
+if ! command -v gsettings >/dev/null || ! mouse_scroll=$(gsettings get "$mouse_schema" natural-scroll 2>/dev/null); then
+    echo 'Skipping mouse natural scrolling because the GNOME mouse setting is unavailable.'
+elif [[ $mouse_scroll == true ]]; then
+    echo 'Mouse natural scrolling is already enabled.'
+elif [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && ! -S ${XDG_RUNTIME_DIR:-/run/user/$EUID}/bus ]]; then
+    echo 'Skipping mouse natural scrolling. Run setup from Ubuntu Terminal in your desktop session to apply it.'
+else
+    echo "==> ${step}"
+    gsettings set "$mouse_schema" natural-scroll true
+    if [[ $(gsettings get "$mouse_schema" natural-scroll) != true ]]; then
+        echo 'Could not save mouse natural scrolling. Run setup from Ubuntu Terminal in your desktop session.' >&2
+        exit 1
+    fi
+fi
+
 echo 'Setup complete.'
 if ! command -v codex >/dev/null; then
     printf 'Codex is outside your current PATH. Run %q to open it.\n' "$codex_bin"
