@@ -20,7 +20,7 @@ The script downloads missing packages and installers using your internet connect
 ## What the script does
 
 1. Creates `~/Code` if it is missing. This gives your repositories a consistent home.
-2. Checks the Ubuntu package database for Git, curl, CA certificates, Python 3, and Flatpak. On amd64, arm64, and armhf, it also installs Calibre for ebook management from Ubuntu's Universe repository if needed. APT refreshes its package index when packages need installing. If the Snap command is missing, the script also checks for and installs Ubuntu's `snapd` package. [Ubuntu Calibre package](https://packages.ubuntu.com/en/resolute/calibre)
+2. Checks the Ubuntu package database for Git, curl, CA certificates, Python 3, Flatpak, and the LibreOffice suite. On amd64, arm64, and armhf, it also installs Calibre for ebook management from Ubuntu's Universe repository if needed. APT refreshes its package index when packages need installing. If the Snap command is missing, the script also checks for and installs Ubuntu's `snapd` package. [Ubuntu LibreOffice package](https://packages.ubuntu.com/resolute/libreoffice) · [Ubuntu Calibre package](https://packages.ubuntu.com/en/resolute/calibre)
 3. Installs Microsoft's VS Code Snap if VS Code is missing. The `--classic` option gives the editor access to your project files and development tools outside the usual Snap confinement. [VS Code Linux installation guide](https://code.visualstudio.com/docs/setup/linux)
 4. Downloads the official Codex installer to a temporary file and runs it as your user after the download succeeds. The upstream installer normally puts the executable in `~/.local/bin`. The script checks the installed CLI version and removes the temporary installer when it exits. [Official Codex installation instructions](https://github.com/openai/codex#installing-and-running-codex-cli)
 5. Installs NordVPN GUI if missing and adds your account to the `nordvpn` group if needed. If group access is pending, sign out of Ubuntu and back in before opening NordVPN.
@@ -56,6 +56,10 @@ To open Tuta Mail for the first time, run the AppImage and accept desktop integr
 ```bash
 "$HOME/.local/opt/tuta/tutanota-desktop-linux.AppImage"
 ```
+
+### LibreOffice
+
+Run `libreoffice --version` to verify the installation. Open **LibreOffice** from the Ubuntu app launcher or run `libreoffice` in a terminal.
 
 ### Calibre
 

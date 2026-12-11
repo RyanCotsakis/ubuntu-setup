@@ -26,7 +26,7 @@ fi
 
 step='checking Ubuntu packages'
 missing=()
-packages=(git curl ca-certificates python3 flatpak)
+packages=(git curl ca-certificates python3 flatpak libreoffice)
 architecture=$(dpkg --print-architecture)
 if command -v calibre >/dev/null; then
     echo 'Calibre is already installed.'
