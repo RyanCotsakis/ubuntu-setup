@@ -476,6 +476,37 @@ else
     fi
 fi
 
+step='configuring Right Alt as the Compose key'
+input_schema=org.gnome.desktop.input-sources
+if ! command -v gsettings >/dev/null || ! xkb_options=$(gsettings get "$input_schema" xkb-options 2>/dev/null); then
+    echo 'Skipping Compose key setup because GNOME input settings are unavailable.'
+elif [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && ! -S ${XDG_RUNTIME_DIR:-/run/user/$EUID}/bus ]]; then
+    echo 'Skipping Compose key setup. Run setup from Ubuntu Terminal in your desktop session to apply it.'
+else
+    compose_options=$(python3 - "$xkb_options" <<'PYTHON'
+import ast
+import sys
+
+options = ast.literal_eval(sys.argv[1].removeprefix('@as '))
+compose = 'compose:ralt'
+if [option for option in options if option.startswith('compose:')] != [compose]:
+    options = [option for option in options if not option.startswith('compose:')]
+    options.append(compose)
+    print(options)
+PYTHON
+    )
+    if [[ -z $compose_options ]]; then
+        echo 'Right Alt is already configured as the Compose key.'
+    else
+        echo "==> ${step}"
+        gsettings set "$input_schema" xkb-options "$compose_options"
+        if [[ $(gsettings get "$input_schema" xkb-options) != "$compose_options" ]]; then
+            echo 'Could not save the Compose key setting. Run setup from Ubuntu Terminal in your desktop session.' >&2
+            exit 1
+        fi
+    fi
+fi
+
 echo 'Setup complete.'
 if ! command -v codex >/dev/null; then
     printf 'Codex is outside your current PATH. Run %q to open it.\n' "$codex_bin"

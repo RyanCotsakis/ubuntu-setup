@@ -31,6 +31,7 @@ The script downloads missing packages and installers using your internet connect
 10. Installs the official Docker Desktop package on amd64 Ubuntu 24.04 and 26.04 LTS, using Docker's APT repository for dependencies. Docker Desktop includes the Docker CLI and `docker compose`. Setup also installs Ubuntu's `pass` package and its GPG dependencies for sign-in, even if Docker Desktop is already installed. The script checks KVM access and adds your account to the `kvm` group if needed. [Docker Desktop installation for Ubuntu](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) · [Ubuntu `pass` package](https://packages.ubuntu.com/resolute/pass)
 11. Adds the `python` alias for `python3` to `~/.bashrc` if needed.
 12. Enables natural scrolling for the mouse in GNOME for your user. [GNOME mouse settings schema](https://github.com/GNOME/gsettings-desktop-schemas/blob/main/schemas/org.gnome.desktop.peripherals.gschema.xml.in)
+13. Sets Right Alt as the Compose key in GNOME for your user and preserves other XKB options. [GNOME Compose key setting](https://help.gnome.org/system-admin-guide/keyboard-compose-key.html)
 
 A fresh setup installs the versions currently offered by Ubuntu and the vendors. If a step fails, fix the reported problem and run `bash setup.sh` again. Completed installations are detected on the next run.
 
@@ -72,6 +73,25 @@ From Ubuntu Terminal in your desktop session, check that the mouse setting retur
 ```bash
 gsettings get org.gnome.desktop.peripherals.mouse natural-scroll
 ```
+
+### Compose key for French characters
+
+Check **Settings → Keyboard → Compose Key** for **Right Alt**, or run the following and look for `compose:ralt` in the list. The GNOME setting persists across sign-ins and works on Wayland. [GNOME special character help](https://help.gnome.org/gnome-help/tips-specialchars.html)
+
+```bash
+gsettings get org.gnome.desktop.input-sources xkb-options
+```
+
+In a text field, tap **Right Alt**, release it, then type the two keys in order:
+
+| Keys after Right Alt | Result |
+| --- | --- |
+| `'` then `e` | é |
+| `` ` `` then `e` | è |
+| `^` then `e` | ê |
+| `"` then `e` | ë |
+| `,` then `c` | ç |
+| `o` then `e` | œ |
 
 ### Docker Desktop and Compose
 
