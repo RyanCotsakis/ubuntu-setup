@@ -35,6 +35,21 @@ elif [[ $architecture == amd64 || $architecture == arm64 || $architecture == arm
 else
     echo 'Skipping Calibre because the Ubuntu package requires amd64, arm64, or armhf.'
 fi
+vm_packages=()
+case $architecture in
+    amd64) vm_packages=(qemu-system-x86 ovmf) ;;
+    arm64) vm_packages=(qemu-system-arm qemu-efi-aarch64) ;;
+    *) echo 'Skipping QEMU/KVM and Virtual Machine Manager on this architecture.' ;;
+esac
+if (( ${#vm_packages[@]} )); then
+    vm_packages+=(qemu-utils libvirt-daemon-system libvirt-clients)
+    # Ubuntu's base and hardware enablement virtualization packages conflict.
+    status=$(dpkg-query -W -f='${Status}' ubuntu-virt-hwe 2>/dev/null) || status=
+    if [[ $status == 'install ok installed' ]]; then
+        vm_packages=("${vm_packages[@]/%/-hwe}")
+    fi
+    packages+=("${vm_packages[@]}" virt-manager)
+fi
 if [[ $architecture == amd64 || $architecture == arm64 ]]; then
     packages+=(libglib2.0-bin gvfs-backends gvfs-fuse)
 fi
@@ -68,6 +83,33 @@ if (( ${#missing[@]} )); then
     sudo apt-get install -y "${missing[@]}"
 else
     echo 'Ubuntu packages are already installed.'
+fi
+
+step='checking virtual machine access'
+setup_user=$(id -un)
+vm_logout_needed=false
+if (( ${#vm_packages[@]} )); then
+    setup_groups=$(id -nG "$setup_user")
+    active_groups=$(id -nG)
+    for group in libvirt kvm; do
+        if [[ " $setup_groups " != *" $group "* ]]; then
+            if ! getent group "$group" >/dev/null; then
+                echo "The $group group is unavailable. Check VM access as described in README.md." >&2
+                continue
+            fi
+            step="adding $setup_user to the $group group"
+            echo "==> ${step}"
+            sudo usermod -aG "$group" "$setup_user"
+        fi
+        if [[ " $active_groups " != *" $group "* ]]; then
+            vm_logout_needed=true
+        fi
+    done
+    if [[ ! -c /dev/kvm ]]; then
+        echo 'Missing /dev/kvm. Enable hardware virtualization for KVM acceleration. See README.md.' >&2
+    elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+        echo 'This session lacks read and write access to /dev/kvm. See README.md.' >&2
+    fi
 fi
 
 step='setting up Visual Studio Code'
@@ -126,7 +168,6 @@ else
 fi
 
 step='checking NordVPN group access'
-setup_user=$(id -un)
 setup_groups=$(id -nG "$setup_user")
 if [[ " $setup_groups " != *' nordvpn '* ]]; then
     if ! getent group nordvpn >/dev/null; then
@@ -298,23 +339,17 @@ else
     printf 'Launch Tuta Mail with %q. Accept desktop integration if you want it in your app launcher.\n' "$tuta_app"
 fi
 
-step='checking Obsidian and Stremio Flatpaks'
-missing_apps=()
-for app in md.obsidian.Obsidian com.stremio.Stremio; do
-    if flatpak info "$app//stable" >/dev/null 2>&1; then
-        echo "$app is already installed."
-    else
-        missing_apps+=("$app//stable")
-    fi
-done
-if (( ${#missing_apps[@]} )); then
+step='checking the Obsidian Flatpak'
+if flatpak info md.obsidian.Obsidian//stable >/dev/null 2>&1; then
+    echo 'Obsidian is already installed.'
+else
     step='configuring Flathub for the current user'
     echo "==> ${step}"
     flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-    step="installing Flathub apps (${missing_apps[*]})"
+    step='installing Obsidian from Flathub'
     echo "==> ${step}"
-    flatpak install --user --noninteractive -y flathub "${missing_apps[@]}"
+    flatpak install --user --noninteractive -y flathub md.obsidian.Obsidian//stable
 fi
 
 step='setting up Sync WebDAV'
@@ -425,17 +460,6 @@ EOF
         installer=
     fi
 
-    step='checking Docker Desktop KVM access'
-    if [[ ! -c /dev/kvm ]]; then
-        echo 'Docker Desktop requires /dev/kvm. Enable KVM virtualization before launching it. See README.md.' >&2
-    elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-        if [[ " $setup_groups " != *' kvm '* ]] && getent group kvm >/dev/null; then
-            echo "==> Adding $setup_user to the kvm group"
-            sudo usermod -aG kvm "$setup_user"
-        fi
-        echo 'Docker Desktop needs read and write access to /dev/kvm. If your group membership changed, sign out of Ubuntu and back in before launching it.' >&2
-    fi
-
     step='verifying the Docker CLI and Docker Compose'
     docker --version
     docker compose version
@@ -513,4 +537,7 @@ if ! command -v codex >/dev/null; then
 fi
 if [[ $nordvpn_restart_needed == true ]]; then
     echo 'Sign out of Ubuntu and back in before opening NordVPN to activate group access.'
+fi
+if [[ $vm_logout_needed == true ]]; then
+    echo 'Sign out of Ubuntu and back in to activate virtual machine group access.'
 fi
