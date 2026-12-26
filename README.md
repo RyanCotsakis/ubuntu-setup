@@ -111,6 +111,31 @@ An empty VM list is normal before you create a guest. Ubuntu's libvirt packages 
 
 Open **Virtual Machine Manager** from the app launcher or run `virt-manager --connect qemu:///system`. Select **File → New Virtual Machine**, choose **Local install media**, and select a guest OS ISO matching your CPU architecture. Choose memory, CPU cores, and disk size, then click **Finish** to start the installer.
 
+#### Disposable Linux Mint VMs
+
+On amd64, `setup.sh` installs the nftables, IP routing and GnuPG tools used by the VM scripts. To use the scripts on a host that already has QEMU and Virtual Machine Manager, make sure `virt-install`, `virsh`, `nft`, `ip`, `curl`, `gpg`, `gpgv`, and `qemu-img` are available. The scripts request sudo to manage system libvirt and the guest's firewall rules. [Ubuntu virtualization guide](https://ubuntu.com/server/docs/how-to/virtualisation/libvirt/)
+
+```bash
+./mint-vm.sh create mint-work --memory 4096 --cores 2 --disk 30
+./mint-vm.sh create mint-lab --memory 6144 --cores 4 --accel
+```
+
+Each `create` checks Linux Mint's stable download page and verifies the current 64-bit Xfce checksum against Mint's published signing key. It copies a matching ISO from another managed VM if one is available, using a copy-on-write clone when the filesystem supports it. Otherwise it downloads the ISO. Each guest owns its installer copy and sparse QCOW2 disk, so teardown can delete its storage pool independently. Creating another guest after all copies have been removed downloads the ISO again. Memory is in MiB and disk capacity in GiB. `--accel` enables Virtio 3D and local SPICE OpenGL. If necessary, select the host GPU with `--render-node /dev/dri/renderD128`. [Linux Mint downloads](https://linuxmint.com/download.php) · [Mint ISO verification guide](https://linuxmint-installation-guide.readthedocs.io/en/latest/verify.html)
+
+Open the guest in **Virtual Machine Manager** on the QEMU/KVM system connection and install Mint. After installation, eject the ISO from the guest's virtual CD-ROM in the hardware details. Check that the guest can load `https://linuxmint.com/` and that it cannot connect to a known reachable service on your host or LAN. No guest account is set up until you run the Mint installer.
+
+Each guest gets its own transient IPv4 NAT bridge. Its firewall permits host DHCP, blocks other connections between the guest and host, blocks private and other non-public destinations and host route prefixes, and allows outbound IPv4 internet traffic and related replies. DHCP hands out public DNS resolvers. IPv6 and incoming connections from other networks are blocked. The guest follows the host's network policies, including any VPN rules that apply to forwarded traffic. If you switch the host network or VPN, stop and start the guest to refresh the protected routes. [Libvirt network format](https://libvirt.org/formatnetwork.html) · [Ubuntu nftables documentation](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
+
+```bash
+./mint-vm.sh stop mint-work
+./mint-vm.sh start mint-work
+./teardown-mint-vm.sh mint-work
+```
+
+Use `start` after a host reboot to recreate the firewall and network before the guest boots. `stop` asks Mint to shut down and removes that guest's network and firewall table. **Teardown permanently deletes the guest disk**, together with its definition, UEFI state, pool, installer copy, and network rules. It requests a clean shutdown. Use `--force` only if you intend to power off an unresponsive guest. A failed operation can be followed by the same teardown command to finish cleanup. Existing storage pools and the `default` libvirt network are independent of these commands. Libvirt NAT uses host IPv4 forwarding. If libvirt needed to enable forwarding, the script restores the previous setting after the last managed network stops, provided no other libvirt network is active.
+
+Verify cleanup with `virsh -c qemu:///system list --all`, `virsh -c qemu:///system net-list --all`, `virsh -c qemu:///system pool-list --all`, and `sudo nft list tables`. The guest name and its dedicated pool, network and firewall table should disappear. Other guests created with these scripts keep their own resources.
+
 ### Docker Desktop and Compose
 
 Docker Desktop runs its engine in a VM and needs read and write access to `/dev/kvm`. If setup adds you to the `kvm` group, sign out of Ubuntu and back in. If `/dev/kvm` is missing, enable CPU virtualization in your firmware and follow Docker's KVM instructions. [Docker Desktop KVM requirements](https://docs.docker.com/desktop/setup/install/linux/#kvm-virtualization-support)

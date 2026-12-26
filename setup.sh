@@ -50,6 +50,9 @@ if (( ${#vm_packages[@]} )); then
     fi
     packages+=("${vm_packages[@]}" virt-manager)
 fi
+if [[ $architecture == amd64 ]]; then
+    packages+=(gpg gpgv iproute2 nftables)
+fi
 if [[ $architecture == amd64 || $architecture == arm64 ]]; then
     packages+=(libglib2.0-bin gvfs-backends gvfs-fuse)
 fi
