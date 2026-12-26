@@ -8,6 +8,10 @@ fi
 
 ID=
 source /etc/os-release
+if [[ $ID == linuxmint ]]; then
+    echo 'For Linux Mint VM setup, run bash mint-vm-setup.sh.' >&2
+    exit 1
+fi
 if [[ $ID != ubuntu ]]; then
     echo 'This setup script requires Ubuntu.' >&2
     exit 1

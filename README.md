@@ -124,6 +124,21 @@ Each `create` checks Linux Mint's stable download page and verifies the current 
 
 Open the guest in **Virtual Machine Manager** on the QEMU/KVM system connection and install Mint. After installation, eject the ISO from the guest's virtual CD-ROM in the hardware details. Check that the guest can load `https://linuxmint.com/` and that it cannot connect to a known reachable service on your host or LAN. No guest account is set up until you run the Mint installer.
 
+After installing Mint, clone this repository inside the guest or copy `mint-vm-setup.sh` into it. Open a terminal in the folder containing the script and run it as your normal Mint user. It requests sudo for system changes and can be rerun after an interrupted install.
+
+```bash
+bash mint-vm-setup.sh
+```
+
+The script targets 64-bit Intel and AMD Linux Mint guests. It installs qBittorrent and Calibre with APT, Stremio from the stable Flathub channel for your user, and the official NordVPN CLI for use on Mint Xfce. [qBittorrent package](https://packages.ubuntu.com/noble/qbittorrent) · [Calibre package](https://packages.ubuntu.com/noble/calibre) · [Stremio on Flathub](https://flathub.org/en/apps/com.stremio.Stremio) · [NordVPN for Linux](https://support.nordvpn.com/hc/en-us/articles/20196094470929-How-to-install-the-NordVPN-app-on-Linux-distributions)
+
+| App | Verify | Open or sign in |
+| --- | --- | --- |
+| qBittorrent | `qbittorrent --version` | Open **qBittorrent** from the Mint menu or run `qbittorrent`. |
+| Calibre | `calibre --version` | Open **Calibre** from the Mint menu or run `calibre`, then choose an ebook library folder. |
+| Stremio | `flatpak info com.stremio.Stremio//stable` | Open **Stremio** from the Mint menu or run `flatpak run com.stremio.Stremio`, then sign in. |
+| NordVPN | `nordvpn --version` | If prompted by setup, sign out of Mint and back in. Run `nordvpn login` and follow the browser prompts. Run `nordvpn connect`, then check the connection with `nordvpn status`. |
+
 Each guest gets its own transient IPv4 NAT bridge. Its firewall permits host DHCP, blocks other connections between the guest and host, blocks private and other non-public destinations and host route prefixes, and allows outbound IPv4 internet traffic and related replies. DHCP hands out public DNS resolvers. IPv6 and incoming connections from other networks are blocked. The guest follows the host's network policies, including any VPN rules that apply to forwarded traffic. If you switch the host network or VPN, stop and start the guest to refresh the protected routes. [Libvirt network format](https://libvirt.org/formatnetwork.html) · [Ubuntu nftables documentation](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
 
 ```bash
