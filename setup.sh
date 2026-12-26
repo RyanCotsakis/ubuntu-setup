@@ -9,7 +9,7 @@ fi
 ID=
 source /etc/os-release
 if [[ $ID == linuxmint ]]; then
-    echo 'For Linux Mint VM setup, run bash mint-vm-setup.sh.' >&2
+    echo 'For Linux Mint VM setup, run bash vm/mint-vm-setup.sh from the repository root.' >&2
     exit 1
 fi
 if [[ $ID != ubuntu ]]; then
@@ -346,17 +346,29 @@ else
     printf 'Launch Tuta Mail with %q. Accept desktop integration if you want it in your app launcher.\n' "$tuta_app"
 fi
 
-step='checking the Obsidian Flatpak'
-if flatpak info md.obsidian.Obsidian//stable >/dev/null 2>&1; then
-    echo 'Obsidian is already installed.'
+step='checking Obsidian and Stremio Flatpaks'
+flatpak_apps=(md.obsidian.Obsidian)
+if [[ $architecture == amd64 || $architecture == arm64 ]]; then
+    flatpak_apps+=(com.stremio.Stremio)
 else
+    echo 'Skipping Stremio because the Flatpak supports amd64 and arm64.'
+fi
+missing_apps=()
+for app in "${flatpak_apps[@]}"; do
+    if flatpak info "$app//stable" >/dev/null 2>&1; then
+        echo "$app is already installed."
+    else
+        missing_apps+=("$app//stable")
+    fi
+done
+if (( ${#missing_apps[@]} )); then
     step='configuring Flathub for the current user'
     echo "==> ${step}"
     flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-    step='installing Obsidian from Flathub'
+    step="installing Flathub apps (${missing_apps[*]})"
     echo "==> ${step}"
-    flatpak install --user --noninteractive -y flathub md.obsidian.Obsidian//stable
+    flatpak install --user --noninteractive -y flathub "${missing_apps[@]}"
 fi
 
 step='setting up Sync WebDAV'
@@ -535,6 +547,22 @@ PYTHON
             echo 'Could not save the Compose key setting. Run setup from Ubuntu Terminal in your desktop session.' >&2
             exit 1
         fi
+    fi
+fi
+
+step='disabling automatic mounting of removable media in GNOME'
+media_schema=org.gnome.desktop.media-handling
+if ! command -v gsettings >/dev/null || ! automount=$(gsettings get "$media_schema" automount 2>/dev/null); then
+    echo 'Skipping removable media settings because the GNOME automount setting is unavailable.'
+elif [[ $automount == false ]]; then
+    echo 'GNOME automatic mounting is already disabled.'
+elif [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && ! -S ${XDG_RUNTIME_DIR:-/run/user/$EUID}/bus ]]; then
+    echo 'Skipping removable media settings. Run setup from Ubuntu Terminal in your desktop session to disable automatic mounting.'
+else
+    echo "==> ${step}"
+    if ! gsettings set "$media_schema" automount false || [[ $(gsettings get "$media_schema" automount) != false ]]; then
+        echo 'Could not disable GNOME automatic mounting. Check that the setting is writable from your desktop session.' >&2
+        exit 1
     fi
 fi
 

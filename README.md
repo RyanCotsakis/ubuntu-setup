@@ -27,12 +27,13 @@ The script downloads missing packages and installers using your internet connect
 5. Installs NordVPN GUI if missing and adds your account to the `nordvpn` group if needed. If group access is pending, sign out of Ubuntu and back in before opening NordVPN.
 6. Uses the system-wide Firefox policy at `/etc/firefox/policies/policies.json` to set a blank homepage and open blank new tabs. Searches from the address bar use DuckDuckGo by default. The policy also configures Bitwarden Password Manager, adds ChatGPT, GitHub, and WhatsApp Web directly to the bookmarks toolbar in alphabetical order, and removes the Import Bookmarks button by disabling import from other browsers. Firefox downloads Bitwarden from Mozilla Add-ons at startup. [Firefox Homepage policy](https://firefox-admin-docs.mozilla.org/reference/policies/homepage/) · [Firefox NewTabPage policy](https://firefox-admin-docs.mozilla.org/reference/policies/newtabpage/) · [Firefox SearchEngines policy](https://firefox-admin-docs.mozilla.org/reference/policies/searchengines--default/) · [Bitwarden deployment guide](https://bitwarden.com/help/browserext-deploy/) · [Firefox Bookmarks policy](https://firefox-admin-docs.mozilla.org/reference/policies/bookmarks/) · [Firefox DisableProfileImport policy](https://firefox-admin-docs.mozilla.org/reference/policies/disableprofileimport/)
 7. On amd64, installs the FUSE 2 compatibility library (`libfuse2t64` on Ubuntu 26.04) and saves the official Tuta Mail AppImage as an executable under `~/.local/opt/tuta`. Rerunning setup reuses the installed AppImage. [Tuta desktop installation guide](https://tuta.com/support/howto) · [AppImage FUSE documentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
-8. Installs the stable build of Obsidian from Flathub for your user if it is missing. [Obsidian on Flathub](https://flathub.org/en/apps/md.obsidian.Obsidian)
+8. Installs missing stable builds of Obsidian and Stremio from Flathub for your user. The Stremio Flatpak supports amd64 and arm64. [Obsidian on Flathub](https://flathub.org/en/apps/md.obsidian.Obsidian) · [Stremio on Flathub](https://flathub.org/en/apps/com.stremio.Stremio)
 9. Installs Sync WebDAV for your user on amd64 and arm64 using Sync.com's official installer. The installer verifies the download and installs the executable under `~/.sync-webdav/bin`. Setup creates `~/start-sync.sh` and the `~/Sync` symlink if those paths are free. [Sync WebDAV guide for Linux](https://help.sync.com/hc/en-us/articles/51295382529043-WebDAV-Guide-for-Linux)
 10. Installs the official Docker Desktop package on amd64 Ubuntu 24.04 and 26.04 LTS, using Docker's APT repository for dependencies. Docker Desktop includes the Docker CLI and `docker compose`. Setup also installs Ubuntu's `pass` package and its GPG dependencies for sign-in, even if Docker Desktop is already installed. Docker Desktop uses the same KVM access as the virtual machine tools. [Docker Desktop installation for Ubuntu](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) · [Ubuntu `pass` package](https://packages.ubuntu.com/resolute/pass)
 11. Adds the `python` alias for `python3` to `~/.bashrc` if needed.
 12. Enables natural scrolling for the mouse in GNOME for your user. [GNOME mouse settings schema](https://github.com/GNOME/gsettings-desktop-schemas/blob/main/schemas/org.gnome.desktop.peripherals.gschema.xml.in)
 13. Sets Right Alt as the Compose key in GNOME for your user and preserves other XKB options. [GNOME Compose key setting](https://help.gnome.org/system-admin-guide/keyboard-compose-key.html)
+14. Disables GNOME's automatic mounting of removable drives for your user. You can still [mount a USB drive in Files](#usb-drives).
 
 A fresh setup installs the versions currently offered by Ubuntu and the vendors. If a step fails, fix the reported problem and run `bash setup.sh` again. Completed installations are detected on the next run.
 
@@ -94,6 +95,20 @@ In a text field, tap **Right Alt**, release it, then type the two keys in order:
 | `,` then `c` | ç |
 | `o` then `e` | œ |
 
+### USB drives
+
+Run setup from Ubuntu Terminal in your GNOME desktop session to save the preference for your account. Verify that this command prints `false`.
+
+```bash
+gsettings get org.gnome.desktop.media-handling automount
+```
+
+1. Plug in a trusted USB drive. Before you open it, run `lsblk -o NAME,TRAN,SIZE,LABEL,MOUNTPOINTS` to check that the drive's filesystem has a blank mount-point column.
+2. Open **Files** and click the drive by name in the sidebar. This mounts it and opens its contents. Enter the drive's passphrase if prompted.
+3. When you finish, close any files open from the drive. Click the eject icon next to its name in **Files** and wait for confirmation before unplugging it. [Ubuntu guide to safely removing drives](https://help.ubuntu.com/stable/ubuntu-help/files-removedrive.html.en)
+
+Turning off automount reduces exposure by keeping GNOME from mounting a drive as soon as you plug it in. USB devices can still pose risks on connection, including devices that impersonate keyboards. Leave unfamiliar USB devices unplugged. [GNOME automount implementation](https://github.com/GNOME/gnome-shell/blob/main/js/ui/components/automountManager.js) · [NIST guidance on USB risks](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1800-25.pdf#page=40)
+
 ### Virtual machines
 
 If setup reports pending group access, sign out of Ubuntu and back in. The `libvirt` group lets you manage system-wide VMs. The `kvm` group gives you direct access to hardware acceleration. Run these checks as your normal user.
@@ -115,36 +130,39 @@ Open **Virtual Machine Manager** from the app launcher or run `virt-manager --co
 
 On amd64, `setup.sh` installs the nftables, IP routing and GnuPG tools used by the VM scripts. To use the scripts on a host that already has QEMU and Virtual Machine Manager, make sure `virt-install`, `virsh`, `nft`, `ip`, `curl`, `gpg`, `gpgv`, and `qemu-img` are available. The scripts request sudo to manage system libvirt and the guest's firewall rules. [Ubuntu virtualization guide](https://ubuntu.com/server/docs/how-to/virtualisation/libvirt/)
 
+The VM scripts live under `vm/`. Run the following commands from the repository root.
+
 ```bash
-./mint-vm.sh create mint-work --memory 4096 --cores 2 --disk 30
-./mint-vm.sh create mint-lab --memory 6144 --cores 4 --accel
+./vm/mint-vm.sh create mint-work --memory 4096 --cores 2 --disk 30
+./vm/mint-vm.sh create mint-lab --memory 6144 --cores 4 --accel
 ```
 
 Each `create` checks Linux Mint's stable download page and verifies the current 64-bit Xfce checksum against Mint's published signing key. It copies a matching ISO from another managed VM if one is available, using a copy-on-write clone when the filesystem supports it. Otherwise it downloads the ISO. Each guest owns its installer copy and sparse QCOW2 disk, so teardown can delete its storage pool independently. Creating another guest after all copies have been removed downloads the ISO again. Memory is in MiB and disk capacity in GiB. `--accel` enables Virtio 3D and local SPICE OpenGL. If necessary, select the host GPU with `--render-node /dev/dri/renderD128`. [Linux Mint downloads](https://linuxmint.com/download.php) · [Mint ISO verification guide](https://linuxmint-installation-guide.readthedocs.io/en/latest/verify.html)
 
 Open the guest in **Virtual Machine Manager** on the QEMU/KVM system connection and install Mint. After installation, eject the ISO from the guest's virtual CD-ROM in the hardware details. Check that the guest can load `https://linuxmint.com/` and that it cannot connect to a known reachable service on your host or LAN. No guest account is set up until you run the Mint installer.
 
-After installing Mint, clone this repository inside the guest or copy `mint-vm-setup.sh` into it. Open a terminal in the folder containing the script and run it as your normal Mint user. It requests sudo for system changes and can be rerun after an interrupted install.
+After installing Mint, clone this repository inside the guest and run the following command from the repository root as your normal Mint user. It requests sudo for system changes and can be rerun after an interrupted install.
 
 ```bash
-bash mint-vm-setup.sh
+bash vm/mint-vm-setup.sh
 ```
 
-The script targets 64-bit Intel and AMD Linux Mint guests. It installs qBittorrent and Calibre with APT, Stremio from the stable Flathub channel for your user, and the official NordVPN CLI for use on Mint Xfce. [qBittorrent package](https://packages.ubuntu.com/noble/qbittorrent) · [Calibre package](https://packages.ubuntu.com/noble/calibre) · [Stremio on Flathub](https://flathub.org/en/apps/com.stremio.Stremio) · [NordVPN for Linux](https://support.nordvpn.com/hc/en-us/articles/20196094470929-How-to-install-the-NordVPN-app-on-Linux-distributions)
+You can also copy just `vm/mint-vm-setup.sh` into the guest and run `bash mint-vm-setup.sh` from the directory containing the copy.
+
+The script targets 64-bit Intel and AMD Linux Mint guests. It installs qBittorrent and Calibre with APT and the official NordVPN CLI for use on Mint Xfce. [qBittorrent package](https://packages.ubuntu.com/noble/qbittorrent) · [Calibre package](https://packages.ubuntu.com/noble/calibre) · [NordVPN for Linux](https://support.nordvpn.com/hc/en-us/articles/20196094470929-How-to-install-the-NordVPN-app-on-Linux-distributions)
 
 | App | Verify | Open or sign in |
 | --- | --- | --- |
 | qBittorrent | `qbittorrent --version` | Open **qBittorrent** from the Mint menu or run `qbittorrent`. |
 | Calibre | `calibre --version` | Open **Calibre** from the Mint menu or run `calibre`, then choose an ebook library folder. |
-| Stremio | `flatpak info com.stremio.Stremio//stable` | Open **Stremio** from the Mint menu or run `flatpak run com.stremio.Stremio`, then sign in. |
 | NordVPN | `nordvpn --version` | If prompted by setup, sign out of Mint and back in. Run `nordvpn login` and follow the browser prompts. Run `nordvpn connect`, then check the connection with `nordvpn status`. |
 
 Each guest gets its own transient IPv4 NAT bridge. Its firewall permits host DHCP, blocks other connections between the guest and host, blocks private and other non-public destinations and host route prefixes, and allows outbound IPv4 internet traffic and related replies. DHCP hands out public DNS resolvers. IPv6 and incoming connections from other networks are blocked. The guest follows the host's network policies, including any VPN rules that apply to forwarded traffic. If you switch the host network or VPN, stop and start the guest to refresh the protected routes. [Libvirt network format](https://libvirt.org/formatnetwork.html) · [Ubuntu nftables documentation](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
 
 ```bash
-./mint-vm.sh stop mint-work
-./mint-vm.sh start mint-work
-./teardown-mint-vm.sh mint-work
+./vm/mint-vm.sh stop mint-work
+./vm/mint-vm.sh start mint-work
+./vm/teardown-mint-vm.sh mint-work
 ```
 
 Use `start` after a host reboot to recreate the firewall and network before the guest boots. `stop` asks Mint to shut down and removes that guest's network and firewall table. **Teardown permanently deletes the guest disk**, together with its definition, UEFI state, pool, installer copy, and network rules. It requests a clean shutdown. Use `--force` only if you intend to power off an unresponsive guest. A failed operation can be followed by the same teardown command to finish cleanup. Existing storage pools and the `default` libvirt network are independent of these commands. Libvirt NAT uses host IPv4 forwarding. If libvirt needed to enable forwarding, the script restores the previous setting after the last managed network stops, provided no other libvirt network is active.
@@ -181,6 +199,21 @@ flatpak run md.obsidian.Obsidian
 ```
 
 In Obsidian, create a vault or open your existing vault folder. Run `flatpak update --user` to update apps installed for your user.
+
+### Stremio
+
+Run `flatpak info com.stremio.Stremio//stable` to verify the installation. Open **Stremio** from the Ubuntu app launcher or run `flatpak run com.stremio.Stremio`, then sign in.
+
+#### Add Torrentio to Stremio
+
+Torrentio is a community add-on that finds streams from torrent providers. Add it from its configuration page after signing in to Stremio.
+
+1. Sign in to the Stremio account you use on your other devices so the add-on syncs.
+2. Choose your providers, sorting, quality limits, and optional debrid service, or keep the defaults. [Torrentio configuration](https://torrentio.strem.fun/configure)
+3. Click **Install** on the configuration page and approve the browser prompt to open Stremio.
+4. Click **Install** in Stremio and check that Torrentio appears under **Add-ons**. [Stremio add-on help](https://stremio.zendesk.com/hc/en-us/articles/360021348391-How-do-I-install-or-uninstall-Addons)
+
+If the browser link fails to open Stremio, use **Copy Link** on the configuration page and paste it into the search field in Stremio's **Add-ons** tab. Confirm **Install** there. Keep configured links that contain debrid credentials private.
 
 ### Firefox
 

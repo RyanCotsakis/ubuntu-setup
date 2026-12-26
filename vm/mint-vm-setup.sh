@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 if (( EUID == 0 )); then
-    echo 'Run bash mint-vm-setup.sh as your normal Mint user.' >&2
+    printf 'Run bash %q as your normal Mint user.\n' "$0" >&2
     exit 1
 fi
 
@@ -19,7 +19,7 @@ fi
 
 step='checking installed packages'
 installer=
-trap 'printf "Setup failed while %s. Fix the error above and rerun bash mint-vm-setup.sh.\n" "$step" >&2' ERR
+trap 'printf "Setup failed while %s. Fix the error above and rerun bash %q.\n" "$step" "$0" >&2' ERR
 trap 'if [[ -n $installer ]]; then rm -f -- "$installer"; fi' EXIT
 
 package_installed() {
@@ -27,7 +27,7 @@ package_installed() {
     status=$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) && [[ $status == installed ]]
 }
 
-packages=(qbittorrent calibre flatpak)
+packages=(qbittorrent calibre)
 if ! package_installed nordvpn; then
     packages+=(ca-certificates curl)
 fi
@@ -45,19 +45,6 @@ if (( ${#missing[@]} )); then
     step="installing APT packages (${missing[*]})"
     echo "==> $step"
     sudo apt-get install -y --no-remove "${missing[@]}"
-fi
-
-stremio=com.stremio.Stremio//stable
-if flatpak info "$stremio" >/dev/null 2>&1; then
-    echo 'Stremio is already installed.'
-else
-    step='configuring Flathub for the current user'
-    echo "==> $step"
-    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-    step='installing Stremio from Flathub'
-    echo "==> $step"
-    flatpak install --user --noninteractive -y flathub "$stremio"
 fi
 
 if package_installed nordvpn; then
